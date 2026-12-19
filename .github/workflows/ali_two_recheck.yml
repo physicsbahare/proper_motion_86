@@ -1,0 +1,41 @@
+name: Ali two galaxy candidates - fresh PM archive audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ali_two_recheck.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ali-two-recheck
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      MPLBACKEND: Agg
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install existing astrometry dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install -e .
+      - name: Check syntax and rerun archive and CAL analysis
+        run: |
+          python -m py_compile ali_audit/recheck.py
+          python ali_audit/recheck.py --output results_ali_two_recheck
+      - name: Preserve all audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ali-two-recheck
+          path: results_ali_two_recheck/
+          if-no-files-found: warn
+          retention-days: 30
